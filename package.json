@@ -1,0 +1,21 @@
+{
+  "name": "guvi",
+  "version": "1.0.0",
+  "description": "A complete **BE Information Science and Engineering (DBMS)** academic project implementing a Mini Ola/Uber backend in **PostgreSQL** and **pgAdmin 4**, focused on 3NF relational design, stored procedures, triggers, views, concurrency control, and ACID transaction management.",
+  "main": "server.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test_api.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "express": "^5.3.0"
+  }
+}

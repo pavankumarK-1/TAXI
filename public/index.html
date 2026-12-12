@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NammaTaxi DBMS — PostgreSQL Taxi Booking &amp; Transaction System</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">🚕</div>
+      <div>
+        <h1>NammaTaxi DBMS</h1>
+        <p>PostgreSQL Taxi Booking &amp; Transaction Management</p>
+      </div>
+    </div>
+    <nav class="nav-tabs" id="navTabs">
+      <button class="tab-btn active" data-tab="dashboard">Dashboard</button>
+      <button class="tab-btn" data-tab="rides">Book &amp; Rides</button>
+      <button class="tab-btn" data-tab="drivers">Drivers &amp; Fleet</button>
+      <button class="tab-btn" data-tab="acid">ACID &amp; SQL Views</button>
+      <button class="tab-btn" data-tab="complaints">Complaints</button>
+    </nav>
+    <div class="topbar-actions">
+      <span class="db-pill" title="Embedded PostgreSQL (PGlite)">● PostgreSQL Live</span>
+      <button class="btn btn-outline btn-sm" id="resetDbBtn">Reset Sample DB</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel active">
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header">
+            <h2>Active Rides (<code>vw_active_rides</code>)</h2>
+            <button class="btn btn-sm btn-outline" onclick="loadDashboard()">Refresh</button>
+          </div>
+          <div class="table-wrap" id="activeRidesTable"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Revenue Summary (<code>vw_revenue_summary</code>)</h2>
+          </div>
+          <div class="table-wrap" id="revenueSummaryTable"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Recent Payments (<code>vw_payment_history</code>)</h2>
+        </div>
+        <div class="table-wrap" id="recentPaymentsTable"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: BOOK & RIDES -->
+    <section id="tab-rides" class="tab-panel">
+      <div class="rides-layout">
+        <div class="card book-card">
+          <div class="card-header">
+            <h2>New Taxi Booking</h2>
+            <span class="badge badge-info">sp_create_booking</span>
+          </div>
+          <form id="bookingForm" class="form-stack">
+            <label>
+              Customer
+              <select id="bookCustomer" required></select>
+            </label>
+            <label>
+              Ride Category
+              <select id="bookCategory" required></select>
+            </label>
+            <div class="preset-row">
+              <span>Quick Routes:</span>
+              <button type="button" class="chip" onclick="fillRoute('SIT Campus, Tumakuru', 'Tumakuru Railway Station', 5.5, 15)">Tumakuru Local</button>
+              <button type="button" class="chip" onclick="fillRoute('Indiranagar, Bengaluru', 'Kempegowda Airport, Bengaluru', 38, 55)">BLR Airport</button>
+            </div>
+            <label>
+              Pickup Location
+              <input type="text" id="bookPickup" value="SS Puram, Tumakuru" required />
+            </label>
+            <label>
+              Drop Location
+              <input type="text" id="bookDrop" value="SIT Campus, Tumakuru" required />
+            </label>
+            <div class="two-col-sm">
+              <label>
+                Distance (km)
+                <input type="number" id="bookDistance" value="6.0" min="0.5" max="500" step="0.1" required />
+              </label>
+              <label>
+                Duration (min)
+                <input type="number" id="bookDuration" value="18" min="1" max="600" required />
+              </label>
+            </div>
+            <div class="fare-preview" id="farePreview">
+              <span>Estimated Fare (<code>fn_estimate_fare</code>)</span>
+              <strong id="farePreviewValue">₹0.00</strong>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Book Taxi Now</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Ride Lifecycle &amp; Transactions</h2>
+            <div class="filter-row">
+              <select id="rideStatusFilter" onchange="loadRides()">
+                <option value="">All Statuses</option>
+                <option value="Requested">Requested</option>
+                <option value="Assigned">Assigned</option>
+                <option value="Accepted">Accepted</option>
+                <option value="Ongoing">Ongoing</option>
+                <option value="Completed">Completed</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+              <button class="btn btn-sm btn-outline" onclick="loadRides()">Refresh</button>
+            </div>
+          </div>
+          <div class="table-wrap" id="ridesTableWrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DRIVERS & FLEET -->
+    <section id="tab-drivers" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Drivers, Vehicles &amp; Earnings (<code>fn_calculate_driver_earnings</code>)</h2>
+          <button class="btn btn-sm btn-outline" onclick="loadDrivers()">Refresh</button>
+        </div>
+        <div class="table-wrap" id="driversTableWrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ACID & SQL VIEWS -->
+    <section id="tab-acid" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Interactive ACID &amp; Trigger Demonstrations</h2>
+        </div>
+        <div class="demo-btn-row">
+          <button class="btn btn-primary" onclick="runAcidDemo('atomicity-rollback')">1. Atomicity Demo (Rollback on Offline Driver)</button>
+          <button class="btn btn-primary" onclick="runAcidDemo('invalid-transition')">2. Consistency Demo (Trigger Guard)</button>
+          <button class="btn btn-primary" onclick="runAcidDemo('duplicate-payment')">3. Duplicate Payment Guard Demo</button>
+        </div>
+        <div id="acidDemoResult" class="demo-result hidden"></div>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header">
+            <h2>8 Analytical Views Explorer</h2>
+            <div class="filter-row">
+              <select id="viewSelector" onchange="loadSelectedView()">
+                <option value="vw_complete_booking_details">vw_complete_booking_details</option>
+                <option value="vw_customer_ride_history">vw_customer_ride_history</option>
+                <option value="vw_driver_ride_history">vw_driver_ride_history</option>
+                <option value="vw_active_rides">vw_active_rides</option>
+                <option value="vw_completed_rides">vw_completed_rides</option>
+                <option value="vw_payment_history">vw_payment_history</option>
+                <option value="vw_admin_dashboard">vw_admin_dashboard</option>
+                <option value="vw_revenue_summary">vw_revenue_summary</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap" id="viewExplorerTable"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Read-Only SQL Playground</h2>
+            <button class="btn btn-sm btn-primary" onclick="runCustomSql()">Run SELECT</button>
+          </div>
+          <textarea id="sqlInput" rows="4" class="sql-box">SELECT ride_id, customer_name, driver_name, ride_status, final_fare, payment_status FROM vw_complete_booking_details ORDER BY ride_id DESC LIMIT 10;</textarea>
+          <div class="table-wrap" id="sqlResultTable" style="margin-top: 12px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: COMPLAINTS -->
+    <section id="tab-complaints" class="tab-panel">
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header">
+            <h2>File a Complaint</h2>
+          </div>
+          <form id="complaintForm" class="form-stack">
+            <label>
+              Ride ID
+              <input type="number" id="compRideId" min="1" value="1" required />
+            </label>
+            <label>
+              Customer
+              <select id="compCustomer" required></select>
+            </label>
+            <label>
+              Category
+              <select id="compCategory" required>
+                <option value="Overcharging">Overcharging</option>
+                <option value="DriverBehavior">DriverBehavior</option>
+                <option value="VehicleCondition">VehicleCondition</option>
+                <option value="RouteIssue">RouteIssue</option>
+                <option value="AppPayment">AppPayment</option>
+                <option value="Other">Other</option>
+              </select>
+            </label>
+            <label>
+              Description
+              <textarea id="compDesc" rows="3" placeholder="Describe the issue..." required></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary">Submit Complaint</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Complaints Queue</h2>
+            <button class="btn btn-sm btn-outline" onclick="loadComplaints()">Refresh</button>
+          </div>
+          <div class="table-wrap" id="complaintsTableWrap"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL FOR RIDE AUDIT / ACTIONS -->
+  <div id="modalBackdrop" class="modal-backdrop hidden" onclick="closeModal(event)">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h3 id="modalTitle">Details</h3>
+        <button class="btn btn-sm btn-outline" onclick="closeModal()">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
